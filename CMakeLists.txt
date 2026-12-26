@@ -96,12 +96,14 @@ configure_file(
 set(SOURCES
     src/main.cpp
     src/mainwindow.cpp
+    src/debianmirror.cpp
     src/cmd.cpp
     src/about.cpp
 )
 
 set(HEADERS
     src/mainwindow.h
+    src/debianmirror.h
     src/cmd.h
     src/about.h
     src/common.h
@@ -229,3 +231,14 @@ install(TARGETS mx-repo-manager
 install(TARGETS helper
     RUNTIME DESTINATION ${HELPER_INSTALL_DIR}
 )
+
+option(BUILD_TESTS "Build tests" OFF)
+if(BUILD_TESTS)
+    enable_testing()
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(test-debianmirror tests/test_debianmirror.cpp src/debianmirror.cpp)
+    target_include_directories(test-debianmirror PRIVATE src)
+    target_link_libraries(test-debianmirror PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME debianmirror COMMAND test-debianmirror)
+    set_tests_properties(debianmirror PROPERTIES TIMEOUT 10)
+endif()
