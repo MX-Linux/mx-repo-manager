@@ -442,7 +442,11 @@ QList<AptEntry> aptEntries(const QString &content, bool deb822)
     const auto finishStanza = [&] {
         if (stanzaStart >= 0) {
             QString text = content.mid(stanzaStart, stanzaEnd - stanzaStart);
-            entries.append({stanzaLine, stanzaStart, text, stanzaEnabled(text)});
+            // Standalone comments have no Types field. Leave them in the
+            // source file without offering an Enabled toggle for them.
+            if (!fieldValue(text, "Types").isEmpty()) {
+                entries.append({stanzaLine, stanzaStart, text, stanzaEnabled(text)});
+            }
             stanzaStart = -1;
         }
     };
