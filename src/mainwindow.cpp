@@ -138,7 +138,7 @@ void MainWindow::replaceDebianRepos(const QString &url)
     }
 
     bool anyChange = false;
-    bool failed = false;
+    QString failedFile;
     const QString trimmedUrl = url.trimmed().remove(QRegularExpression("/$"));
     QStringList changedFiles;
     QStringList changedFilesBackups;
@@ -151,12 +151,13 @@ void MainWindow::replaceDebianRepos(const QString &url)
         QFile file(filePath);
         if (!file.open(QIODevice::ReadOnly)) {
             qWarning() << "Could not open file:" << file.fileName() << file.errorString();
-            continue;
+            failedFile = filePath;
+            break;
         }
 
         const QByteArray original = file.readAll();
         if (file.error() != QFileDevice::NoError) {
-            failed = true;
+            failedFile = filePath;
             break;
         }
         const QByteArray content = switchDebianMirror(original, filePath.endsWith(".sources"),
@@ -173,7 +174,7 @@ void MainWindow::replaceDebianRepos(const QString &url)
 
         if (!Cmd().procAsRoot("cp", {filePath, backupFilePath})) {
             qWarning() << "Failed to backup" << filePath;
-            failed = true;
+            failedFile = filePath;
             break;
         }
 
@@ -184,14 +185,14 @@ void MainWindow::replaceDebianRepos(const QString &url)
         changedFilesBackups << backupFilePath;
 
         if (!Cmd().installAsRoot(filePath, content)) {
-            failed = true;
+            failedFile = filePath;
             break;
         }
 
         anyChange = true;
     }
 
-    if (failed) {
+    if (!failedFile.isEmpty()) {
         qWarning() << "Rolling back" << changedFiles.size() << "file(s) after a failed repository update";
         bool rollbackFailed = false;
         for (int i = 0; i < changedFiles.size(); ++i) {
@@ -200,12 +201,11 @@ void MainWindow::replaceDebianRepos(const QString &url)
                 rollbackFailed = true;
             }
         }
-        QMessageBox::critical(this, tr("Error"),
-                              rollbackFailed ? tr("Failed to update the repository sources, and some changes could "
-                                                  "not be automatically rolled back. Check %1 to restore manually.")
-                                                    .arg(backupDir.path())
-                                            : tr("Failed to update the repository sources. Any changes made have "
-                                                 "been rolled back."));
+        const QString message = rollbackFailed
+            ? tr("Failed to update the repository sources, and some changes could "
+                 "not be automatically rolled back. Check %1 to restore manually.").arg(backupDir.path())
+            : tr("Failed to update the repository sources. Any changes made have been rolled back.");
+        QMessageBox::critical(this, tr("Error"), message + "\n" + failedFile);
         return;
     }
 
